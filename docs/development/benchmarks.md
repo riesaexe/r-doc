@@ -170,6 +170,34 @@ The user-confirmed 2026-09-23 batch completed 140 runs across seven `tasks-v2` t
 
 2026-09-23 经用户确认完成 `gpt-6-luna` v1.0.0 批次：`tasks-v2` 七类任务各 10 对，共 140 次运行，0 个 runner exception。任务 outcome 为 124/140 通过，独立 grader 整体为 65 pass、75 fail。70 个 `with-r-doc` 运行的 visibility 全为 `unknown`，67 次观察到 load/use，3 次没有观察到；因此 verified treatment activation 和有效配对均为 0。脱敏逐次证据及完整源文件哈希重放通过。两种条件共享 safe-read preflight，且本批只覆盖一个模型，因此不能据此建立 r-doc 净效应或跨模型结论。逐任务 outcome 和失败类别见[benchmark 索引](../../benchmarks/README.md)；原始 trace/log 留在本机。
 
+## v1.0.0 gpt-6-luna second recapture (2026-09-24)
+
+The user-approved `tasks-v4` batch ran `gpt-6-luna` with Codex CLI 0.156.1: seven task families, ten matched A/B pairs per task, 140 runs, and zero runner exceptions. Schema-v4 independent regrading found 140 measurement-valid runs and 138 task-outcome passes (69/70 in each condition); each task family's task-success delta is zero. Treatment was assigned explicitly through a workspace `$r-doc` reference, inferred from the per-run v4 preflight because raw `run.json` lacks a dedicated assignment field. Shell events show Skill read/use in 66/70 treatment runs, while four have no observed command evidence; internal loading telemetry is unavailable.
+
+Both conditions share the safe-read preflight and only one model was tested. The tied outcome and high task pass rate make this descriptive evidence, not a causal or cross-model claim. The two architecture failures are paired: the grader requires a README index link that is absent from the user task prompt. Capture-time root batch metadata says preflight v3, while all per-run manifests say v4. `batch-status.json` preserves the old activation-gate `summary_status: fail`; the independent schema-v4 `summary.json` status `pass` indicates measurement validity, not 140 successful task outcomes. Normalized command evidence contains zero forbidden-read runs, but OS-level access telemetry is unavailable. Runtime/input/output token means are higher in treatment (138.98s / 335,036 / 2,297) than baseline (96.84s / 149,370 / 1,321); report these as observed values only. Sanitized evidence with source-hash verification is in [the batch artifact](../../benchmarks/naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v4-explicit-skill/public-evidence.intent-to-treat-v1.json); pre-ITT summaries and evidence remain preserved.
+
+## v1.0.0 gpt-6-luna 第二次复采（2026-09-24）
+
+经用户确认，`tasks-v4` 使用 `gpt-6-luna` 和 Codex CLI 0.156.1，7 类任务各 10 对、共 140 次，runner exception 为 0。schema-v4 独立重评分显示 140 条测量有效、138 条任务 outcome 通过（两种条件均 69/70），每类任务的成功率差值都为 0。Treatment 显式引用工作区 `$r-doc`；由于原始 `run.json` 未单独记录 `skill_assignment`，重评分从每条运行的 v4 preflight 推导分配。70 条 treatment 中 66 条观察到 shell 读取/使用证据，4 条未观察到；内部加载遥测不可用。
+
+两种条件共享 safe-read preflight，且只测一个模型。通过率高且条件结果持平，因此这些数据是描述性结果，不能作因果或跨模型结论。架构任务两条失败是成对的：grader 要求更新用户 task prompt 未提出的 README 索引链接。capture 时的根 batch metadata 标注 preflight v3，逐次 manifest 则全部标注 v4。`batch-status.json` 保留旧 activation gate 的采集时状态 `summary_status: fail`；独立 schema-v4 `summary.json` 的 `pass` 表示测量门有效，不表示 140 个任务全部成功。归一化命令证据中 forbidden-read 为 0，但 OS 级访问遥测不可用。Treatment 的运行时、输入 token、输出 token 平均值较高（138.98 秒 / 335,036 / 2,297；baseline 为 96.84 秒 / 149,370 / 1,321），只记录为本批观测值。脱敏证据及源哈希校验见[批次 artifact](../../benchmarks/naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v4-explicit-skill/public-evidence.intent-to-treat-v1.json)；pre-ITT 汇总和证据仍保留。
+
+## v1.0.0 gpt-6-luna full recapture (tasks-v5, 2026-09-24)
+
+The corrected 14-run smoke passed 14/14 task outcomes and measurement gates, with zero runner exceptions and verified source hashes. The full `tasks-v5` batch then completed 140 runs on `gpt-6-luna` with Codex CLI 0.156.1: 7 tasks × 10 matched pairs, 140/140 task outcomes, 140/140 measurement-valid runs, zero runner exceptions, and 70 complete pairs. Both conditions passed 70/70; every task passed 10/10 in each condition. Capture status and independent schema-v4 summary are both `pass`.
+
+The architecture task is now `architecture-decision-sync-v3`; its prompt explicitly includes the README index requirement retained by the grader. The old v4 taskset and result remain unchanged. Root and per-run manifests consistently declare preflight v4, and each treatment manifest records explicit workspace `$r-doc` assignment. Shell read/use evidence appears in 68/70 treatment runs; two are unobserved because Codex does not expose internal Skill-loading state. Normalized command events show zero forbidden-read runs; OS-level access telemetry is unavailable.
+
+Paired task-success and score deltas are zero. The single-model, shared-preflight, ceiling-level result is descriptive and does not prove an r-doc net or safety effect. Mean runtime/input/output token use was 66.83s / 150,318 / 1,321 for baseline and 97.67s / 345,701 / 2,316 for treatment. These are batch observations, not causal estimates. The [smoke summary](../../benchmarks/naturalistic-runs-20260924-gpt-6-luna-v1.0.0-smoke-v5-architecture-contract/summary.json), [full summary](../../benchmarks/naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v5-contract-fixed/summary.json), and [sanitized evidence](../../benchmarks/naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v5-contract-fixed/public-evidence.json) retain the evidence; all 140 source-artifact hashes verify.
+
+## v1.0.0 gpt-6-luna 全量复采（tasks-v5，2026-09-24）
+
+修正后的 14 次 smoke 在任务 outcome 和测量门上均为 14/14 通过，runner 异常为 0，源哈希校验通过。随后用 `tasks-v5` 对 `gpt-6-luna` 完成 7 类 ×10 个 matched A/B 对，共 140 次；任务 outcome 140/140、测量有效 140/140、runner 异常 0、配对 70 组。两种条件均为 70/70，每类任务两条件均为 10/10；capture 状态与独立 schema-v4 summary 都是 pass。
+
+架构任务改为 `architecture-decision-sync-v3`，prompt 明确加入 grader 原有的 README 索引要求。旧 v4 taskset 和结果保留未改。根清单与逐次 manifest 的 preflight 均为 v4；每条 treatment manifest 都记录显式工作区 `$r-doc` assignment。70 条 treatment 中 68 条观察到 shell 读取/使用证据，2 条未观察到；Codex 无内部加载遥测。归一化命令事件 forbidden-read 为 0，OS 级访问遥测不可用。
+
+配对任务成功率与评分 delta 均为 0。单模型、共享 safe-read preflight 和满分结果只能提供描述性证据，不能证明 r-doc 净收益或安全效应。baseline 的平均运行时/输入/输出 token 为 66.83 秒 / 150,318 / 1,321；treatment 为 97.67 秒 / 345,701 / 2,316，这些是本批观测，不是因果估计。[smoke summary](../../benchmarks/naturalistic-runs-20260924-gpt-6-luna-v1.0.0-smoke-v5-architecture-contract/summary.json)、[全量 summary](../../benchmarks/naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v5-contract-fixed/summary.json)和[脱敏证据](../../benchmarks/naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v5-contract-fixed/public-evidence.json)保留逐次结果，140 条源哈希均验证通过。
+
 Back to: [development index](README.md) · [documentation index](../README.md)
 
 ## Historical evidence-chain status at v0.4.0

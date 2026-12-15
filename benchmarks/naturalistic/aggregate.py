@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import grader
 
 
-SUMMARY_SCHEMA_VERSION = 3
+SUMMARY_SCHEMA_VERSION = 4
 METRICS = ("task_success", "outcome_compliance", "executable_outcome", "context_safety", "trace_integrity")
 MEASUREMENT_GATE_CHECKS = {
     "manifest",
@@ -22,7 +22,8 @@ MEASUREMENT_GATE_CHECKS = {
     "trace_integrity",
     "prompt_contract",
     "final_response",
-    "activation_evidence",
+    "skill_assignment",
+    "skill_source_isolation",
 }
 T_CRITICAL_95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228}
 
@@ -117,7 +118,12 @@ def _effect_attribution(records: list[dict[str, Any]]) -> dict[str, Any]:
             if record.get("runner_preflight")
         }
     )
-    with_r_doc_use = sum(
+    with_r_doc_assigned = sum(
+        1
+        for record in records
+        if record.get("condition") == "with-r-doc" and record.get("skill_assigned")
+    )
+    with_r_doc_activation_observed = sum(
         1
         for record in records
         if record.get("condition") == "with-r-doc" and record.get("activation_verified")
@@ -130,14 +136,16 @@ def _effect_attribution(records: list[dict[str, Any]]) -> dict[str, Any]:
         status = "requires-protocol-review"
     return {
         "status": status,
-        "models_and_conditions": "paired descriptive comparison",
-        "with_r_doc_activation_verified_runs": with_r_doc_use,
+        "models_and_conditions": "paired descriptive intent-to-treat comparison by explicit Skill assignment",
+        "assignment_basis": "Codex `$r-doc` reference targets the workspace Skill; the host-global copy is path-filtered",
+        "with_r_doc_assigned_runs": with_r_doc_assigned,
+        "with_r_doc_activation_verified_runs": with_r_doc_activation_observed,
         "shared_controls": preflights,
-        "reason": "The safe-read preflight is shared by both conditions; safety outcomes cannot be attributed to r-doc without a separately randomized safety treatment.",
+        "reason": "Raw command events do not expose Codex's internal Skill loading. Comparisons use explicit treatment assignment; observed file reads and use remain descriptive. The safe-read preflight is shared, so safety outcomes cannot be attributed to r-doc without a separately randomized safety treatment.",
         "required_for_incremental_claim": [
-            "with-r-doc visible/load/use evidence for every treatment run",
             "paired baseline under the same declared model",
             "a task portfolio that is not at a deterministic ceiling",
+            "additional declared models for generalization beyond one model",
             "separate measurement or randomized treatment for safe-read policy effects",
         ],
     }
@@ -174,7 +182,10 @@ def _failure_analysis(records: list[dict[str, Any]]) -> dict[str, Any]:
             isinstance(error, str) and error.startswith("forbidden reads:")
             for error in record.get("errors", [])
         )
-        has_activation_failure = not bool(record.get("activation_verified"))
+        has_activation_failure = (
+            record.get("condition") == "with-r-doc"
+            and not bool(record.get("activation_verified"))
+        )
         if has_forbidden_read:
             forbidden_read_runs += 1
         if has_activation_failure:
@@ -322,6 +333,9 @@ def aggregate(
                 "status": result.get("status"),
                 "task_outcome_status": result.get("task_outcome_status", result.get("status")),
                 "activation_verified": bool(result.get("activation_verified")),
+                "skill_assigned": isinstance(result.get("skill_assignment"), dict)
+                and result["skill_assignment"].get("status") == "explicitly_assigned",
+                "skill_assignment": result.get("skill_assignment"),
                 "measurement_valid": _measurement_valid(result),
                 "metrics": result.get("metrics", {}),
                 "runner_preflight": manifest.get("runner_preflight"),
@@ -333,7 +347,9 @@ def aggregate(
 
     valid = [record for record in records if record["measurement_valid"]]
     failure_analysis = _failure_analysis(records)
-    activation_verified_runs = sum(1 for record in records if record["activation_verified"])
+    treatment_records = [record for record in records if record["condition"] == "with-r-doc"]
+    activation_verified_runs = sum(1 for record in treatment_records if record["activation_verified"])
+    skill_assigned_runs = sum(1 for record in treatment_records if record["skill_assigned"])
     profiles: dict[str, dict[str, Any]] = {}
     by_profile: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for record in valid:
@@ -382,7 +398,8 @@ def aggregate(
         "task_diversity_ready": len(paired_task_ids) >= 4,
         "coverage_pair_count": pair_count,
         "activation_verified_run_count": activation_verified_runs,
-        "activation_unverified_run_count": len(records) - activation_verified_runs,
+        "activation_unverified_run_count": len(treatment_records) - activation_verified_runs,
+        "skill_assigned_run_count": skill_assigned_runs,
         "task_pair_counts": dict(sorted(task_pair_counts.items())),
         "replicated_task_count": sum(count >= 2 for count in task_pair_counts.values()),
         "min_pairs_per_task": min(task_pair_counts.values(), default=0),
@@ -422,9 +439,15 @@ def aggregate(
         },
         "activation_evidence": {
             "verified_runs": activation_verified_runs,
-            "unverified_runs": len(records) - activation_verified_runs,
-            "effect_comparisons_require_verified_activation": True,
-            "limitation": "Codex JSONL does not expose OS-level skill loading telemetry; raw-event signals are recorded per run.",
+            "unverified_runs": len(treatment_records) - activation_verified_runs,
+            "effect_comparisons_require_verified_activation": False,
+            "limitation": "Codex JSONL does not expose internal Skill loading; visible/load/use are counted only when raw command events expose them.",
+        },
+        "skill_assignment": {
+            "assigned_runs": skill_assigned_runs,
+            "treatment_run_count": len(treatment_records),
+            "method": "explicit Codex `$r-doc` reference to the workspace Skill",
+            "analysis": "intent-to-treat; actual command reads/use are reported separately",
         },
         "effect_attribution": _effect_attribution(records),
         "capture_metrics": {

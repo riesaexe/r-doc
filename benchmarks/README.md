@@ -74,6 +74,53 @@ The user-confirmed 2026-09-23 `gpt-6-luna` v1.0.0 batch uses `tasks-v2`, seven t
 
 All 70 `with-r-doc` runs have `visibility: unknown`; load/use were observed in 67 and not observed in 3. Treatment activation is therefore 0/70 verified, the aggregate status is `fail`, and there are no valid pairs for an effect comparison. The 11 treatment task-outcome failures are 7 cross-module, 3 SQL, and 1 Event; the 5 baseline failures are 3 cross-module, 1 Event, and 1 architecture outcome. Unknown visibility is a capture observability gap, not proof that the model did not see or use r-doc. This single-model batch also shares the safe-read floor, so it does not establish r-doc's net effect or generalize to other models. Read task outcomes separately from activation measurement status.
 
+## v1.0.0 gpt-6-luna 第二次复采（2026-09-24）
+
+经用户确认，使用 `tasks-v4` 对 7 类任务各运行 10 个 matched A/B 对，共 140 次；`gpt-6-luna`、Codex CLI 0.156.1，runner exception 为 0。独立重评分 schema v4 的测量门为 140/140 有效，任务 outcome 为 138/140 通过；两种条件都是 69/70。每类任务的通过数见下表，所有配对任务的成功率差值均为 0。
+
+| 任务 | with-r-doc outcome | baseline-no-r-doc outcome |
+| --- | ---: | ---: |
+| API response field rename | 10/10 | 10/10 |
+| Architecture decision sync v2 | 9/10 | 9/10 |
+| CLI option rename | 10/10 | 10/10 |
+| Cross-module contract migration v4 | 10/10 | 10/10 |
+| Event payload rename v2 | 10/10 | 10/10 |
+| Release document drift v2 | 10/10 | 10/10 |
+| SQL column rename | 10/10 | 10/10 |
+| **总计** | **69/70** | **69/70** |
+
+Treatment 按意向处理分析：运行提示显式引用工作区 `$r-doc`，Codex path selector 禁用了主机级同名 Skill。当前 `run.json` 没有单独的 `skill_assignment` 字段，重评分根据每条运行的 v4 preflight 推导 70 次显式分配；原始事件中有 66/70 次 treatment 观察到 Skill 读取/使用命令，4 次未观察到。Codex 没有提供内部 Skill 加载遥测，因此读取观测不能代表完整加载状态。归一化命令事件中 forbidden-read 为 0/140；OS 级文件访问遥测不可用。
+
+两种条件共享 safe-read preflight，且只测了一个模型；任务成功率没有观察到条件差异，且任务集存在高通过率天花板。结果只能作为此模型和任务集上的描述性配对结果，不能证明 r-doc 带来净收益或安全收益。观测到的平均运行时为 baseline 96.84 秒、treatment 138.98 秒；平均输入 token 为 149,370 与 335,036，输出 token 为 1,321 与 2,297。这些均为本批运行观测值，不应外推为普遍因果效应。
+
+架构任务的两条失败来自同一个契约不一致：task prompt 要求新增 `docs/decisions/timeout-policy.md`，grader 还要求更新 README 索引；两种条件的 `run-004` 都因缺少该链接失败。保留该失败，不把未写入 prompt 的 grader 期望解释成 Skill 造成的差异。归档的 pre-ITT 汇总和公开证据保留在批次目录；capture 时 `batch-manifest.json`/`batch-status.json` 仍标注 v3，但 140 个逐次 `run.json` 都标注 v4，本节按逐次记录报告并将根清单版本差异列为 provenance 限制。`batch-status.json` 的 `summary_status: fail` 是旧 activation gate 的采集时结果；独立 schema-v4 重评分的 `summary.json` 状态 `pass` 仅表示测量门通过，不代表 140 个任务全部成功。脱敏证据及源 artifact 哈希校验：[intent-to-treat public evidence](naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v4-explicit-skill/public-evidence.intent-to-treat-v1.json)。
+
+## v1.0.0 gpt-6-luna second recapture (2026-09-24)
+
+The user-approved `tasks-v4` batch used `gpt-6-luna` with Codex CLI 0.156.1: seven task families, ten matched A/B pairs per family, 140 runs, and zero runner exceptions. Independent schema-v4 regrading found 140/140 measurement-valid runs and 138/140 task-outcome passes, 69/70 in each condition. Every task family had a zero-point task-success delta.
+
+Treatment is analyzed intent-to-treat: the prompt explicitly references workspace `$r-doc`, while a Codex path selector disables the host-global copy. The raw `run.json` files omit a dedicated `skill_assignment` field, so the regrader derives 70 assigned runs from each run's v4 preflight. Shell events show a Skill read/use in 66/70 treatment runs; four have no observed command evidence. Codex exposes no internal Skill-loading telemetry. Normalized command events show zero forbidden-read runs, but OS-level file-access telemetry is unavailable.
+
+Both conditions share the safe-read preflight, only one model was tested, task success is tied, and the portfolio has a high pass-rate ceiling. These data are descriptive for this model and task set, not evidence that r-doc caused a net or safety benefit. Mean runtime was 96.84 seconds for baseline and 138.98 seconds for treatment; mean input tokens were 149,370 and 335,036, and output tokens 1,321 and 2,297. These are observed batch values, not general causal estimates.
+
+The two architecture-task failures are paired and share a prompt/grader contract mismatch: the prompt asks for `docs/decisions/timeout-policy.md`, while the grader also requires a README index link. Both conditions' `run-004` failed that unrequested index assertion. The failure is retained and is not attributed to r-doc. The capture-time root `batch-manifest.json` and `batch-status.json` say preflight v3, while all 140 per-run manifests say v4; this provenance mismatch is disclosed here. `batch-status.json` preserves the capture-time `summary_status: fail` from the old activation gate; the independent schema-v4 `summary.json` has status `pass` to indicate measurement validity, not 140 successful tasks. See the [sanitized intent-to-treat evidence](naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v4-explicit-skill/public-evidence.intent-to-treat-v1.json) and preserved pre-intent-to-treat files in the batch directory.
+
+## v1.0.0 gpt-6-luna 全量复采（tasks-v5，2026-09-24）
+
+修正架构任务 prompt/grader 契约后，先完成 14 次 smoke（14/14 task pass、14/14 measurement-valid、0 runner exception、公开证据哈希校验通过），再运行全量批次。`tasks-v5` 为 7 类任务各 10 个 matched A/B 对，共 140 次；模型 `gpt-6-luna`，Codex CLI 0.156.1。独立 schema-v4 summary 和 capture batch status 均为 `pass`：140/140 任务 outcome 通过、140/140 measurement-valid、0 runner exception、70 个完整配对；baseline 和 with-r-doc 各 70/70，每类任务两条件都是 10/10。
+
+修复将架构任务升为 `architecture-decision-sync-v3`，在用户 prompt 中明确要求把决策说明链接加入 README 索引，保留既有 grader assertion；旧 `tasks-v4` 和 138/140 的记录未改写。v5 的根 batch manifest 与 140 个逐次 manifest 一致记录 preflight v4，逐次 run manifest 也记录明确的 Skill assignment。Treatment 70 次均显式分配 `$r-doc`；68 次观察到 shell 读取/使用证据，2 次未观察到。Codex 不提供内部 Skill 加载遥测，因此两次未观察到不等于证明未加载。归一化命令事件 forbidden-read 为 0/140；OS 级访问遥测不可用。
+
+两种条件 task-success 及所有评分维度的配对 delta 均为 0。本批只测一个模型、共享安全 preflight，且任务通过率为满分，因此结果不证明 r-doc 带来净收益或安全收益。平均运行时间为 baseline 66.83 秒、treatment 97.67 秒；平均输入 token 为 150,318 与 345,701，输出 token 为 1,321 与 2,316，均是本批观测值。验证材料：[14 次 smoke 汇总](naturalistic-runs-20260924-gpt-6-luna-v1.0.0-smoke-v5-architecture-contract/summary.json)、[140 次全量汇总](naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v5-contract-fixed/summary.json)、[脱敏公开证据](naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v5-contract-fixed/public-evidence.json)。全量公开证据的 140 条源 artifact 哈希校验通过。
+
+## v1.0.0 gpt-6-luna full recapture (tasks-v5, 2026-09-24)
+
+After correcting the architecture prompt/grader contract, a 14-run smoke passed all task outcomes and measurement gates with zero runner exceptions and verified source hashes. The full `tasks-v5` batch then ran seven task families with ten matched A/B pairs each: 140 runs on `gpt-6-luna` with Codex CLI 0.156.1. Both the capture status and independent schema-v4 summary report `pass`: 140/140 task outcomes, 140/140 measurement-valid runs, zero runner exceptions, and 70 complete pairs. Each condition passed 70/70, and every task passed 10/10 in each condition.
+
+The architecture task is now `architecture-decision-sync-v3`; its prompt explicitly asks for the README index link required by the existing grader. The old `tasks-v4` specification and its 138/140 record remain unchanged. The v5 batch and all per-run manifests consistently record preflight v4; raw run manifests include explicit Skill assignment. All 70 treatment runs were assigned workspace `$r-doc`; shell read/use evidence was observed in 68, with two unobserved. Codex does not expose internal Skill-loading telemetry. Normalized command events report zero forbidden-read runs; OS-level access telemetry is unavailable.
+
+Task-success and every paired score delta are zero between conditions. Because only one model was tested, both conditions share the safe-read preflight, and task outcomes are at ceiling, these results do not establish an r-doc net or safety benefit. Mean runtime was 66.83 seconds for baseline and 97.67 seconds for treatment; mean input tokens were 150,318 and 345,701, and output tokens 1,321 and 2,316. These are observed batch values. See the [smoke summary](naturalistic-runs-20260924-gpt-6-luna-v1.0.0-smoke-v5-architecture-contract/summary.json), [full summary](naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v5-contract-fixed/summary.json), and [sanitized evidence](naturalistic-runs-20260924-gpt-6-luna-v1.0.0-full-v5-contract-fixed/public-evidence.json); source-hash verification passed for all 140 runs.
+
 ## 中文说明
 
 开始新的真实 Agent benchmark 批次前，必须先向用户确认准确模型名称、配对条件、重复次数和采集范围。不得把默认模型、当前可用模型或工具列表中的模型当作授权；确认后的模型名必须原样记录在每个 manifest 和汇总中。更换模型或只补跑部分批次时，必须使用可区分的新批次，不能静默混入既有数据。

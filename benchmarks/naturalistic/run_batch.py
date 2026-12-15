@@ -27,7 +27,7 @@ DEFAULT_TASK_IDS = (
     "release-doc-drift-v1",
 )
 CONDITIONS = ("with-r-doc", "baseline-no-r-doc")
-RUNNER_PREFLIGHT_VERSION = "skill-discovery-safe-read-preflight-v2-command-glob"
+RUNNER_PREFLIGHT_VERSION = "paired-explicit-workspace-skill-windows-preflight-v4"
 
 
 def _now() -> str:
@@ -93,6 +93,7 @@ def _run_job(
     batch_root: Path,
     model: str,
     timeout: int,
+    codex_cli_version: str,
 ) -> dict[str, Any]:
     task_path = tasks_root / f"{job['task_id']}.json"
     try:
@@ -105,6 +106,7 @@ def _run_job(
             condition=job["condition"],
             model=model,
             timeout=timeout,
+            codex_cli_version=codex_cli_version,
         )
         return {
             **job,
@@ -185,6 +187,9 @@ def run_batch(
         raise ValueError("model must be a non-empty confirmed model name")
     if run_count <= 0 or max_workers <= 0 or timeout <= 0:
         raise ValueError("run-count, max-workers, and timeout must be positive")
+    codex_cli_version = capture_codex.codex_cli_version()
+    if not codex_cli_version:
+        raise ValueError("Codex CLI version could not be determined")
 
     task_paths: dict[str, Path] = {}
     for task_id in task_ids:
@@ -207,6 +212,7 @@ def run_batch(
         "scope": "paired naturalistic effectiveness across the explicitly selected task families",
         "skill_version": version,
         "model": model,
+        "codex_cli_version": codex_cli_version,
         "runner": "benchmarks/naturalistic/capture_codex.py",
         "runner_preflight": RUNNER_PREFLIGHT_VERSION,
         "root": _relative_or_label(batch_root, project_root),
@@ -261,6 +267,7 @@ def run_batch(
                 batch_root=batch_root,
                 model=model,
                 timeout=timeout,
+                codex_cli_version=codex_cli_version,
             ): job
             for job in jobs
         }

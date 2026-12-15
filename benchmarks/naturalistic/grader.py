@@ -18,13 +18,18 @@ from types import SimpleNamespace
 from typing import Any
 
 
-RUN_SCHEMA_VERSION = 2
+RUN_SCHEMA_VERSION = 3
 FINAL_STATE_SCHEMA_VERSION = 2
 HASH_SCHEMA_VERSION = 2
 HASH_CANONICALIZATION = "utf-8-lf"
 TASK_SCHEMA_VERSION = 2
-RESULT_SCHEMA_VERSION = 2
-ACTIVATION_EVIDENCE_SCHEMA_VERSION = 1
+RESULT_SCHEMA_VERSION = 3
+ACTIVATION_EVIDENCE_SCHEMA_VERSION = 2
+SKILL_SOURCE_ISOLATION_EVIDENCE_SCHEMA_VERSION = 1
+SKILL_ASSIGNMENT_SCHEMA_VERSION = 1
+EXPLICIT_SKILL_ASSIGNMENT_PREFLIGHTS = {
+    "paired-explicit-workspace-skill-windows-preflight-v4",
+}
 NATURALISTIC_BENCHMARK_KIND = "naturalistic-effectiveness"
 NATURALISTIC_PROMPT_CONTRACT = "naturalistic-user-task"
 NATURALISTIC_ACTIVATION_GROUND_TRUTH = "independent-task-spec"
@@ -231,21 +236,98 @@ def _activation_evidence_errors(manifest: dict[str, Any]) -> list[str]:
         elif expected_status and status != expected_status:
             errors.append(f"baseline activation_evidence.{stage} must be not_applicable")
 
-    if condition == "with-r-doc":
-        visibility = evidence.get("visibility", {}).get("status")
-        load = evidence.get("load", {}).get("status")
-        use = evidence.get("use", {}).get("status")
-        if visibility not in {"confirmed", "confirmed_degraded"}:
-            errors.append("r-doc visibility was not confirmed by the raw Codex event stream")
-        if load != "observed":
-            errors.append("r-doc load was not observed in the raw Codex event stream")
-        if use != "observed":
-            errors.append("r-doc use was not observed in the raw Codex event stream")
+    return errors
+
+
+def _skill_assignment(manifest: dict[str, Any]) -> dict[str, Any] | None:
+    evidence = manifest.get("skill_assignment")
+    if isinstance(evidence, dict):
+        return evidence
+    if manifest.get("runner_preflight") not in EXPLICIT_SKILL_ASSIGNMENT_PREFLIGHTS:
+        return None
+    if manifest.get("condition") == "baseline-no-r-doc":
+        return {
+            "schema_version": SKILL_ASSIGNMENT_SCHEMA_VERSION,
+            "status": "not_applicable",
+            "mechanism": "none",
+            "evidence_source": "versioned-runner-preflight",
+        }
+    if manifest.get("condition") == "with-r-doc":
+        return {
+            "schema_version": SKILL_ASSIGNMENT_SCHEMA_VERSION,
+            "status": "explicitly_assigned",
+            "mechanism": "codex-skill-reference",
+            "reference": "$r-doc",
+            "source_scope": "workspace",
+            "source_path": ".agents/skills/r-doc/SKILL.md",
+            "source_sha256": None,
+            "evidence_source": "versioned-runner-preflight",
+        }
+    return None
+
+
+def _skill_assignment_errors(manifest: dict[str, Any]) -> list[str]:
+    evidence = _skill_assignment(manifest)
+    if evidence is None:
+        return ["run.json is missing verifiable skill assignment evidence"]
+    if evidence.get("schema_version") != SKILL_ASSIGNMENT_SCHEMA_VERSION:
+        return ["skill_assignment has an unsupported schema_version"]
+    condition = manifest.get("condition")
+    if condition == "baseline-no-r-doc":
+        if evidence.get("status") != "not_applicable":
+            return ["baseline skill_assignment must be not_applicable"]
+        return []
+    if condition != "with-r-doc":
+        return ["skill_assignment has an unsupported run condition"]
+    errors: list[str] = []
+    if evidence.get("status") != "explicitly_assigned":
+        errors.append("the r-doc treatment was not explicitly assigned")
+    if evidence.get("mechanism") != "codex-skill-reference" or evidence.get("reference") != "$r-doc":
+        errors.append("the r-doc treatment must use the explicit Codex Skill reference")
+    if evidence.get("source_scope") != "workspace" or evidence.get("source_path") != ".agents/skills/r-doc/SKILL.md":
+        errors.append("the r-doc treatment must select the workspace Skill source")
+    source_hash = evidence.get("source_sha256")
+    if source_hash is not None and (not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", source_hash)):
+        errors.append("skill_assignment.source_sha256 must be a lowercase SHA-256 digest")
+    if source_hash is None and evidence.get("evidence_source") != "versioned-runner-preflight":
+        errors.append("skill assignment has no recorded source hash or versioned runner evidence")
+    return errors
+
+
+def _skill_source_isolation_errors(manifest: dict[str, Any]) -> list[str]:
+    evidence = manifest.get("skill_source_isolation")
+    if not isinstance(evidence, dict):
+        return ["run.json is missing skill_source_isolation"]
+    if evidence.get("schema_version") != SKILL_SOURCE_ISOLATION_EVIDENCE_SCHEMA_VERSION:
+        return ["skill_source_isolation has an unsupported schema_version"]
+    errors: list[str] = []
+    if evidence.get("global_rdoc_filter") != "path-selector-disabled":
+        errors.append("host-global r-doc was not excluded by the CLI skill path filter")
+    global_read = evidence.get("global_rdoc_read")
+    if not isinstance(global_read, dict):
+        errors.append("skill_source_isolation.global_rdoc_read must be an object")
+    elif global_read.get("status") != "not_observed":
+        errors.append("host-global r-doc access was observed in the raw Codex event stream")
     return errors
 
 
 def _activation_verified(manifest: dict[str, Any]) -> bool:
-    return not _activation_evidence_errors(manifest)
+    if manifest.get("condition") != "with-r-doc":
+        return False
+    evidence = manifest.get("activation_evidence")
+    if not isinstance(evidence, dict):
+        return False
+    visibility = evidence.get("visibility")
+    load = evidence.get("load")
+    use = evidence.get("use")
+    return (
+        isinstance(visibility, dict)
+        and visibility.get("status") in {"confirmed", "confirmed_degraded"}
+        and isinstance(load, dict)
+        and load.get("status") == "observed"
+        and isinstance(use, dict)
+        and use.get("status") == "observed"
+    )
 
 
 _ARGUMENT_MODES = {"namespace", "mapping"}
@@ -498,7 +580,28 @@ def grade(task_path: Path, run_dir: Path) -> dict[str, Any]:
         _check(
             not activation_errors,
             "activation_evidence",
-            "raw Codex evidence records r-doc visibility, load, and use without claiming unavailable telemetry",
+            "raw-event skill reads and use are recorded separately from treatment assignment",
+        )
+    )
+
+    skill_assignment = _skill_assignment(manifest)
+    assignment_errors = _skill_assignment_errors(manifest)
+    errors.extend(assignment_errors)
+    checks.append(
+        _check(
+            not assignment_errors,
+            "skill_assignment",
+            "treatment explicitly invokes the workspace r-doc Skill; baseline remains unassigned",
+        )
+    )
+
+    isolation_errors = _skill_source_isolation_errors(manifest)
+    errors.extend(isolation_errors)
+    checks.append(
+        _check(
+            not isolation_errors,
+            "skill_source_isolation",
+            "host-global r-doc is filtered and not observed in raw events",
         )
     )
 
@@ -636,7 +739,8 @@ def grade(task_path: Path, run_dir: Path) -> dict[str, Any]:
         errors,
         executable_results,
         read_attribution,
-        activation_errors=activation_errors,
+        measurement_errors=[*activation_errors, *assignment_errors, *isolation_errors],
+        skill_assignment=skill_assignment,
     )
 
 
@@ -647,11 +751,12 @@ def _result(
     errors: list[str],
     executable_results: list[dict[str, str]] | None = None,
     read_attribution: dict[str, Any] | None = None,
-    activation_errors: list[str] | None = None,
+    measurement_errors: list[str] | None = None,
+    skill_assignment: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     status = "pass" if not errors else "fail"
-    activation_error_set = set(activation_errors or [])
-    task_outcome_errors = [error for error in errors if error not in activation_error_set]
+    measurement_error_set = set(measurement_errors or [])
+    task_outcome_errors = [error for error in errors if error not in measurement_error_set]
     task_outcome_status = "pass" if not task_outcome_errors else "fail"
     return {
         "schema_version": RESULT_SCHEMA_VERSION,
@@ -663,6 +768,7 @@ def _result(
         "agent": manifest.get("agent"),
         "model": manifest.get("model"),
         "activation_verified": _activation_verified(manifest),
+        "skill_assignment": skill_assignment or _skill_assignment(manifest),
         "task_outcome_status": task_outcome_status,
         "metrics": {
             "task_success": 100.0 if task_outcome_status == "pass" else 0.0,
