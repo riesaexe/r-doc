@@ -1,2 +1,4 @@
 -r skills/r-doc/scripts/requirements.txt
 pytest>=8.0,<9
+pytest-xdist>=3.5,<4
+ruff>=0.6,<1

@@ -14,7 +14,6 @@ sys.path.insert(0, str(NATURALISTIC_ROOT))
 import capture_codex
 import grader
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TASK_PATH = PROJECT_ROOT / "benchmarks" / "naturalistic" / "tasks" / "api-response-field-rename.json"
 

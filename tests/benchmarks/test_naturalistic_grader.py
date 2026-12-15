@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 import tempfile
@@ -10,7 +9,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic"))
 
 import grader
-
 
 TASK_PATH = Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic" / "tasks" / "api-response-field-rename.json"
 CLI_TASK_PATH = Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic" / "tasks" / "cli-option-rename.json"

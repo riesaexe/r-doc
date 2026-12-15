@@ -1,16 +1,15 @@
 from __future__ import annotations
 
-from datetime import date
-from dataclasses import dataclass
 import os
-from pathlib import Path
 import re
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
 
 from .config import ProjectConfig, _string_list, canonical_path, path_is_excluded, relative
 from .io import add, read_text
 from .markdown import parse_frontmatter, target_reference
 from .models import Finding, FrontmatterParseError
-
 
 NOTE_LIFECYCLES = {"proposed", "implemented", "rejected", "archived"}
 NOTE_CLASSES = {"feature", "bug-fix", "simplification", "architecture", "process", "testing"}

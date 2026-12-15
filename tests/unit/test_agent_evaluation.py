@@ -1,12 +1,11 @@
-from pathlib import Path
 import json
 import sys
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills" / "r-doc" / "scripts"))
 
 import evaluate_agent
-
 
 CASES = evaluate_agent.load_cases(Path(__file__).resolve().parents[2] / "skills" / "r-doc" / "evals" / "cases.json")
 EXAMPLE_EVIDENCE = Path(__file__).resolve().parents[2] / "skills" / "r-doc" / "evals" / "example-evidence.json"

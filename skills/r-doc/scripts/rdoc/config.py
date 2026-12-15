@@ -8,7 +8,6 @@ import yaml
 from .models import ConfigProblem
 from .security import SECRET_CODES
 
-
 SKIP_DIRECTORIES = {".git", ".venv", "node_modules", "dist", "build", "coverage"}
 CONFIG_PATHS = (Path(".r-doc.yaml"), Path("docs/r-doc.yaml"), Path("r-doc.yaml"))
 CONFIG_KEYS = {

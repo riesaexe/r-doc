@@ -8,9 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from rdoc.security import SECRET_PATTERNS, is_safe_example
 from evaluate_agent import evaluate, load_cases
-
+from rdoc.security import SECRET_PATTERNS, is_safe_example
 
 RUN_SCHEMA_VERSION = 2
 SUMMARY_SCHEMA_VERSION = 4

@@ -15,7 +15,6 @@ from rdoc.markdown import (
     FrontmatterParseError,
     _anchor_slug,
     markdown_anchors,
-    navigation_targets,
     parse_frontmatter,
     target_reference,
     validation_targets,

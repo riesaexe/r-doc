@@ -9,7 +9,6 @@ from typing import Any
 
 from rdoc.security import SECRET_PATTERNS, is_safe_example
 
-
 SCORE_VALUES = {"pass": 1.0, "partial": 0.5, "fail": 0.0}
 MACHINE_RULE_BINDINGS = {
     "activation_boundary": ("activation_matches", "skill_selection_matches"),

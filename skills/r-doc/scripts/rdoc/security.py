@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 
-
 SAFE_EXAMPLE_VALUES = {
     "aws-access-key": frozenset({"AKIAIOSFODNN7EXAMPLE"}),
 }

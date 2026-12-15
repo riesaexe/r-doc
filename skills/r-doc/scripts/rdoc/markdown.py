@@ -9,7 +9,6 @@ import yaml
 from .io import read_text
 from .models import Finding, FrontmatterParseError, MarkdownTarget, TargetReference
 
-
 REFERENCE_DEFINITION_PATTERN = re.compile(
     r"(?im)^[ \t]{0,3}\[([^\]]+)\]:[ \t]*(?:<([^>\n]+)>|(\S+))"
 )

@@ -15,7 +15,6 @@ import benchmark_audit
 import evaluate_agent
 from test_agent_evaluation import CASES, complete_evidence
 
-
 CASES_PATH = Path(__file__).resolve().parents[2] / "skills" / "r-doc" / "evals" / "cases.json"
 
 
