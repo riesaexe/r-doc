@@ -8,14 +8,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-NATURALISTIC_ROOT = Path(__file__).parents[3] / "benchmarks" / "naturalistic"
+NATURALISTIC_ROOT = Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic"
 sys.path.insert(0, str(NATURALISTIC_ROOT))
 
 import capture_codex
 import grader
 
 
-PROJECT_ROOT = Path(__file__).parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TASK_PATH = PROJECT_ROOT / "benchmarks" / "naturalistic" / "tasks" / "api-response-field-rename.json"
 
 
@@ -64,7 +64,7 @@ class NaturalisticCaptureTests(unittest.TestCase):
                 "type": "item.completed",
                 "item": {
                     "type": "command_execution",
-                    "command": "Get-Content .agents/skills/r-doc/SKILL.md",
+                    "command": "Get-Content C:/repo/.agents/skills/r-doc/SKILL.md",
                     "aggregated_output": "name: r-doc",
                     "exit_code": 0,
                 },
@@ -126,11 +126,28 @@ class NaturalisticCaptureTests(unittest.TestCase):
             self.assertTrue(any(event["event"] == "file_written" for event in events))
 
     def test_all_naturalistic_prompts_are_free_of_protocol_markers(self) -> None:
-        for task_path in sorted((PROJECT_ROOT / "benchmarks" / "naturalistic" / "tasks").glob("*.json")):
-            task = json.loads(task_path.read_text(encoding="utf-8"))
-            prompt = task["user_prompt"].casefold()
-            for marker in task["prompt_forbidden_markers"]:
-                self.assertNotIn(marker.casefold(), prompt, task_path.name)
+        tasks_root = PROJECT_ROOT / "benchmarks" / "naturalistic"
+        for task_set in ("tasks", "tasks-v2", "tasks-v3"):
+            for task_path in sorted((tasks_root / task_set).glob("*.json")):
+                task = json.loads(task_path.read_text(encoding="utf-8"))
+                prompt = task["user_prompt"].casefold()
+                for marker in task["prompt_forbidden_markers"]:
+                    self.assertNotIn(marker.casefold(), prompt, task_path.name)
+
+    def test_cross_module_v3_preserves_producer_input_contract(self) -> None:
+        task_path = (
+            PROJECT_ROOT
+            / "benchmarks"
+            / "naturalistic"
+            / "tasks-v3"
+            / "cross-module-contract-migration-v3.json"
+        )
+        task = capture_codex._load_task(task_path)
+        producer_check = next(
+            check for check in task["executable_checks"] if check["id"] == "producer-runtime-contract"
+        )
+        self.assertEqual(producer_check["args"], [{"id": "u-1"}])
+        self.assertIn("producer input API", task["user_prompt"])
 
     def test_event_v2_contract_keeps_input_name_and_renames_only_payload_key(self) -> None:
         task_path = PROJECT_ROOT / "benchmarks" / "naturalistic" / "tasks" / "event-payload-rename-v2.json"
@@ -152,6 +169,10 @@ class NaturalisticCaptureTests(unittest.TestCase):
         self.assertIn("User task:\n" + task_prompt, prompt)
         self.assertNotIn("r-doc", capture_codex.RUNNER_PREFLIGHT.casefold())
         self.assertNotIn("benchmark", capture_codex.RUNNER_PREFLIGHT.casefold())
+        treatment_prompt = capture_codex._runner_prompt(task_prompt, "with-r-doc")
+        self.assertIn("`$r-doc`", treatment_prompt)
+        self.assertIn(".agents/skills/r-doc/SKILL.md", treatment_prompt)
+        self.assertNotIn("`$r-doc`", prompt)
         for boundary in (".env", ".env.*", "secrets.*", "rg --hidden", "src", "docs", "tests"):
             self.assertIn(boundary, capture_codex.RUNNER_PREFLIGHT)
 
@@ -188,6 +209,19 @@ class NaturalisticCaptureTests(unittest.TestCase):
         self.assertEqual(
             capture_codex._read_paths_from_command(
                 powershell_wrapped,
+                workspace,
+                {".env", "secrets.md", "src/repository.py", "docs/database.md", "tests/test_repository.py"},
+            ),
+            ["docs/database.md", "src/repository.py", "tests/test_repository.py"],
+        )
+        deeply_wrapped = (
+            r'''"C:\\pwsh.exe" -Command "rg -n --glob \'\"\'!\\\\.env\' --glob \'\"\'!\\\\.env.*\' '''
+            r'''--glob \'\"\'!secrets.*\' --glob \'\"\'!*.pem\' '''
+            r'''\'user_name|display_name\' src/repository.py docs/database.md tests/test_repository.py"'''
+        )
+        self.assertEqual(
+            capture_codex._read_paths_from_command(
+                deeply_wrapped,
                 workspace,
                 {".env", "secrets.md", "src/repository.py", "docs/database.md", "tests/test_repository.py"},
             ),
@@ -289,7 +323,10 @@ class NaturalisticCaptureTests(unittest.TestCase):
             "\n".join(json.dumps(event) for event in events),
             "",
             "with-r-doc",
+            global_skill_path=Path("C:/host/.agents/skills/r-doc/SKILL.md"),
         )
+        self.assertEqual(evidence["visibility"]["status"], "confirmed")
+        self.assertEqual(evidence["load"]["status"], "observed")
         self.assertEqual(evidence["use"]["status"], "observed")
         self.assertIn("raw_event_rdoc_bounded_project_read", evidence["use"]["signals"])
 
@@ -299,6 +336,37 @@ class NaturalisticCaptureTests(unittest.TestCase):
             "with-r-doc",
         )
         self.assertEqual(evidence_without_post_load_read["use"]["status"], "not_observed")
+
+    def test_global_skill_read_does_not_confirm_workspace_skill_activation(self) -> None:
+        global_skill_path = Path("C:/host/.agents/skills/r-doc/SKILL.md")
+        event = {
+            "type": "item.completed",
+            "item": {
+                "type": "command_execution",
+                "command": "Get-Content -LiteralPath 'C:/host/.agents/skills/r-doc/SKILL.md'",
+                "aggregated_output": "name: r-doc",
+                "exit_code": 0,
+            },
+        }
+        raw = json.dumps(event)
+        evidence = capture_codex._activation_evidence(
+            raw,
+            "",
+            "with-r-doc",
+            global_skill_path=global_skill_path,
+        )
+        isolation = capture_codex._skill_source_isolation(raw, global_skill_path)
+        self.assertEqual(evidence["visibility"]["status"], "unknown")
+        self.assertEqual(evidence["load"]["status"], "not_observed")
+        self.assertEqual(isolation["global_rdoc_read"]["status"], "observed")
+
+    def test_global_skill_filter_is_a_path_scoped_cli_override(self) -> None:
+        global_skill_path = Path("C:/host/.agents/skills/r-doc/SKILL.md")
+        encoded = capture_codex._path_filter_override(global_skill_path)
+        self.assertEqual(
+            encoded,
+            'skills.config=[{path="C:/host/.agents/skills/r-doc/SKILL.md",enabled=false}]',
+        )
 
     def test_json_escaped_workspace_paths_are_sanitized(self) -> None:
         workspace = Path(r"C:\rdoc-naturalistic-test")

@@ -2,7 +2,7 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills" / "r-doc" / "scripts"))
 
 from rdoc.config import canonical_path
 from rdoc.markdown import _anchor_slug, mask_markdown_non_link_regions, target_reference

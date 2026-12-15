@@ -3,3 +3,12 @@ benchmarks/**/*.json text eol=lf
 benchmarks/**/*.jsonl text eol=lf
 benchmarks/**/*.md text eol=lf
 benchmarks/**/*.log text eol=lf
+
+# Normalize source, config, and documentation files to LF across platforms.
+*.py text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.txt text eol=lf

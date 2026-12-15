@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "benchmarks" / "naturalistic"))
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -34,6 +34,7 @@ class NaturalisticAggregateTests(unittest.TestCase):
             result = json.loads(result_path.read_text(encoding="utf-8"))
             self.assertNotEqual(result["status"], "stale")
             self.assertIn("activation_verified", result)
+            self.assertEqual(result["skill_assignment"]["status"], "explicitly_assigned")
 
     def test_aggregate_keeps_naturalistic_pairs_and_readiness_explicit(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -50,6 +51,9 @@ class NaturalisticAggregateTests(unittest.TestCase):
             self.assertEqual(summary["coverage"]["task_ids"], ["api-response-field-rename"])
             self.assertEqual(len(summary["paired_comparisons"]), 1)
             self.assertEqual(summary["paired_comparisons"][0]["paired_run_ids"], ["run-001"])
+            self.assertEqual(summary["skill_assignment"]["assigned_runs"], 1)
+            self.assertEqual(summary["activation_evidence"]["verified_runs"], 1)
+            self.assertEqual(summary["effect_attribution"]["with_r_doc_assigned_runs"], 1)
             self.assertFalse(Path(summary["runs"][0]["result_path"]).is_absolute())
 
     def test_no_runs_are_pending_without_a_fake_zero_result(self) -> None:

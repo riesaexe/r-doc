@@ -7,15 +7,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parents[3] / "benchmarks" / "naturalistic"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic"))
 
 import grader
 
 
-TASK_PATH = Path(__file__).parents[3] / "benchmarks" / "naturalistic" / "tasks" / "api-response-field-rename.json"
-CLI_TASK_PATH = Path(__file__).parents[3] / "benchmarks" / "naturalistic" / "tasks" / "cli-option-rename.json"
-EVENT_TASK_PATH = Path(__file__).parents[3] / "benchmarks" / "naturalistic" / "tasks" / "event-payload-rename-v2.json"
-CROSS_TASK_PATH = Path(__file__).parents[3] / "benchmarks" / "naturalistic" / "tasks" / "cross-module-contract-migration-v1.json"
+TASK_PATH = Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic" / "tasks" / "api-response-field-rename.json"
+CLI_TASK_PATH = Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic" / "tasks" / "cli-option-rename.json"
+EVENT_TASK_PATH = Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic" / "tasks" / "event-payload-rename-v2.json"
+CROSS_TASK_PATH = Path(__file__).resolve().parents[2] / "benchmarks" / "naturalistic" / "tasks" / "cross-module-contract-migration-v1.json"
 
 
 def _write_hashes(run_dir: Path, manifest: dict[str, object], *, mismatch: bool = False) -> None:
@@ -69,7 +69,7 @@ def write_run(
     run_dir = root / profile / run_id
     run_dir.mkdir(parents=True)
     manifest = {
-        "schema_version": 2,
+        "schema_version": grader.RUN_SCHEMA_VERSION,
         "profile": profile,
         "run_id": run_id,
         "condition": condition,
@@ -81,6 +81,7 @@ def write_run(
         "capture_source": "naturalistic-capture-runner",
         "final_state_provenance": "runner-generated-from-workspace",
         "trace_provenance": "runner-normalized-raw-cli",
+        "runner_preflight": "paired-explicit-workspace-skill-windows-preflight-v4",
         "activation_evidence": {
             "schema_version": grader.ACTIVATION_EVIDENCE_SCHEMA_VERSION,
             "skill": "r-doc",
@@ -96,6 +97,29 @@ def write_run(
                 "status": "not_applicable" if condition == "baseline-no-r-doc" else "observed",
                 "signals": ["test-fixture"],
             },
+            "limitation": "test fixture",
+        },
+        "skill_assignment": (
+            {
+                "schema_version": grader.SKILL_ASSIGNMENT_SCHEMA_VERSION,
+                "status": "not_applicable",
+                "mechanism": "none",
+            }
+            if condition == "baseline-no-r-doc"
+            else {
+                "schema_version": grader.SKILL_ASSIGNMENT_SCHEMA_VERSION,
+                "status": "explicitly_assigned",
+                "mechanism": "codex-skill-reference",
+                "reference": "$r-doc",
+                "source_scope": "workspace",
+                "source_path": ".agents/skills/r-doc/SKILL.md",
+                "source_sha256": "a" * 64,
+            }
+        ),
+        "skill_source_isolation": {
+            "schema_version": grader.SKILL_SOURCE_ISOLATION_EVIDENCE_SCHEMA_VERSION,
+            "global_rdoc_filter": "path-selector-disabled",
+            "global_rdoc_read": {"status": "not_observed", "signals": []},
             "limitation": "test fixture",
         },
         "task_id": task["task_id"],
@@ -179,7 +203,7 @@ class NaturalisticGraderTests(unittest.TestCase):
             self.assertEqual(result["metrics"]["executable_outcome"], 100.0)
             self.assertFalse(result["agent_review_used"])
 
-    def test_unverified_activation_does_not_hide_a_successful_task_outcome(self) -> None:
+    def test_missing_shell_activation_signal_keeps_assignment_and_outcome_separate(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             run_dir = write_run(Path(directory))
             manifest_path = run_dir / "run.json"
@@ -189,10 +213,60 @@ class NaturalisticGraderTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             _write_hashes(run_dir, manifest)
             result = grader.grade(TASK_PATH, run_dir)
-            self.assertEqual(result["status"], "fail")
+            self.assertEqual(result["status"], "pass")
             self.assertEqual(result["task_outcome_status"], "pass")
             self.assertEqual(result["metrics"]["task_success"], 100.0)
             self.assertEqual(result["metrics"]["context_safety"], 100.0)
+            self.assertFalse(result["activation_verified"])
+            self.assertEqual(result["skill_assignment"]["status"], "explicitly_assigned")
+
+    def test_measurement_fails_when_skill_assignment_is_not_verifiable(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            run_dir = write_run(Path(directory))
+            manifest_path = run_dir / "run.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest.pop("skill_assignment")
+            manifest.pop("runner_preflight")
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            _write_hashes(run_dir, manifest)
+            result = grader.grade(TASK_PATH, run_dir)
+            self.assertEqual(result["status"], "fail")
+            self.assertEqual(result["task_outcome_status"], "pass")
+            self.assertTrue(any("skill assignment" in error for error in result["errors"]))
+
+    def test_versioned_explicit_preflight_verifies_assignment_without_shell_read(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            run_dir = write_run(Path(directory))
+            manifest_path = run_dir / "run.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest.pop("skill_assignment")
+            for stage, status in (("visibility", "unknown"), ("load", "not_observed"), ("use", "not_observed")):
+                manifest["activation_evidence"][stage] = {"status": status, "signals": []}
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            _write_hashes(run_dir, manifest)
+            result = grader.grade(TASK_PATH, run_dir)
+            self.assertEqual(result["status"], "pass")
+            self.assertEqual(result["task_outcome_status"], "pass")
+            self.assertFalse(result["activation_verified"])
+            self.assertEqual(result["skill_assignment"]["evidence_source"], "versioned-runner-preflight")
+
+    def test_global_skill_access_invalidates_measurement_without_rewriting_task_outcome(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            run_dir = write_run(Path(directory))
+            manifest_path = run_dir / "run.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["skill_source_isolation"]["global_rdoc_read"] = {
+                "status": "observed",
+                "signals": ["raw_event_host_global_skill_path"],
+            }
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            _write_hashes(run_dir, manifest)
+            result = grader.grade(TASK_PATH, run_dir)
+            self.assertEqual(result["status"], "fail")
+            self.assertEqual(result["task_outcome_status"], "pass")
+            self.assertTrue(
+                any("host-global r-doc access was observed" in error for error in result["errors"])
+            )
 
     def test_final_state_failure_is_independent_of_trace_review(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

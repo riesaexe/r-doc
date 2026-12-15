@@ -3,13 +3,13 @@ import json
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills" / "r-doc" / "scripts"))
 
 import evaluate_agent
 
 
-CASES = evaluate_agent.load_cases(Path(__file__).parents[1] / "evals" / "cases.json")
-EXAMPLE_EVIDENCE = Path(__file__).parents[1] / "evals" / "example-evidence.json"
+CASES = evaluate_agent.load_cases(Path(__file__).resolve().parents[2] / "skills" / "r-doc" / "evals" / "cases.json")
+EXAMPLE_EVIDENCE = Path(__file__).resolve().parents[2] / "skills" / "r-doc" / "evals" / "example-evidence.json"
 
 
 def complete_evidence() -> dict[str, object]:

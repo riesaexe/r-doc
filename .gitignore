@@ -2,8 +2,13 @@ dist/
 coverage/
 .tmp/
 .codegraph/
+.pytest_cache/
+.mypy_cache/
 *.zip
 *.tgz
 *.tar.gz
 __pycache__/
 *.py[cod]
+benchmarks/*.log
+benchmarks/naturalistic-runs/
+benchmarks/naturalistic-runs-*/

@@ -28,7 +28,7 @@ python -m pip install -r requirements-dev.txt
 python skills/r-doc/scripts/validate_skill.py skills/r-doc
 python skills/r-doc/scripts/repair_docs.py --root .
 python skills/r-doc/scripts/audit_docs.py --root . --strict
-python -m unittest discover -s skills/r-doc/tests -p 'test_*.py'
+python -m pytest
 ```
 
 `requirements-dev.txt` 提供确定性 frontmatter 解析所需的 PyYAML。`validate_skill.py` 检查 Skill 包的入口、UI 元数据、内部链接、脚本语法、机器特定路径和敏感值。`repair_docs.py` 默认只预览安全结构修复；当用户请求已授权且预览仅包含安全机械变更时，可在同一任务显式运行 `--apply`，不再额外等待确认。`audit_docs.py` 按 `governance_level` 选择入口、索引和元数据门槛，同时在所有级别检查链接、目标和敏感值。`strict` 级别及 `--strict` 会把警告视为失败。
@@ -68,7 +68,7 @@ Run the deterministic checks from the repository root:
 python skills/r-doc/scripts/validate_skill.py skills/r-doc
 python skills/r-doc/scripts/repair_docs.py --root .
 python skills/r-doc/scripts/audit_docs.py --root . --strict
-python -m unittest discover -s skills/r-doc/tests -p 'test_*.py'
+python -m pytest
 ```
 
 Verify frontmatter and placeholders, referenced resources, Markdown links, helper output, temporary-project scenarios, sensitive-value handling, and the source/global-copy version boundary. Synchronize the validated source only after the checks pass. Record behavior, trigger, status-rule, template, and release changes in `CHANGELOG.md`; each release section carries English notes and a Chinese summary.

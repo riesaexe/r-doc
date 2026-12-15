@@ -51,7 +51,8 @@ python -m pip install -r requirements-dev.txt
 python skills/r-doc/scripts/validate_skill.py skills/r-doc
 python skills/r-doc/scripts/repair_docs.py --root .
 python skills/r-doc/scripts/audit_docs.py --root . --strict
-python -m unittest discover -s skills/r-doc/tests -p 'test_*.py'
+python -m pytest tests/unit
+python -m pytest
 ~~~
 
 如果当前环境提供 Codex 的 `skill-creator` 校验器，再额外运行其 `quick_validate.py skills/r-doc`；不要把个人机器上的绝对路径写入项目文档。

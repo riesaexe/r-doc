@@ -40,7 +40,7 @@ npx skills add . --list
 python skills/r-doc/scripts/validate_skill.py skills/r-doc
 python skills/r-doc/scripts/repair_docs.py --root .
 python skills/r-doc/scripts/audit_docs.py --root . --strict
-python -m unittest discover -s skills/r-doc/tests -p 'test_*.py'
+python -m pytest
 ```
 
 输出中应能看到 r-doc。这个命令只用于列出发现结果，不代表已经完成公开发布。
@@ -148,7 +148,7 @@ npx skills add . --list
 python skills/r-doc/scripts/validate_skill.py skills/r-doc
 python skills/r-doc/scripts/repair_docs.py --root .
 python skills/r-doc/scripts/audit_docs.py --root . --strict
-python -m unittest discover -s skills/r-doc/tests -p 'test_*.py'
+python -m pytest
 ```
 
 The output should list r-doc. Discovery is not the same as a public release.

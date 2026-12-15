@@ -1,5 +1,10 @@
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SKILL_ROOT = REPO_ROOT / "skills" / "r-doc"
+SCRIPTS_DIR = SKILL_ROOT / "scripts"
+EVALS_DIR = SKILL_ROOT / "evals"
+
 
 def write_file(root: Path, relative_path: str, content: str) -> None:
     path = root / relative_path
